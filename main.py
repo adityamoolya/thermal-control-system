@@ -21,6 +21,12 @@ def run_stage1() -> None:
     run_open_loop_demonstration()
 
 
+def run_stage4() -> None:
+    """Execute Stage 4: Hysteresis ON/OFF controller demonstration."""
+    from scripts.simulate_on_off_control import run_on_off_demonstration
+    run_on_off_demonstration()
+
+
 def run_tests() -> int:
     """Execute the Pytest automated test suite."""
     import pytest
@@ -41,8 +47,8 @@ def main() -> None:
     parser.add_argument(
         "--stage",
         type=int,
-        choices=[1, 2],
-        help="Run simulation for a specific stage (1: Open-loop, 2: Model tests)",
+        choices=[1, 2, 4],
+        help="Run simulation for a specific stage (1: Open-loop, 2: Model tests, 4: ON/OFF control)",
     )
     parser.add_argument(
         "--test",
@@ -71,10 +77,13 @@ def main() -> None:
 
     if args.stage == 1:
         run_stage1()
+    elif args.stage == 4:
+        run_stage4()
 
     if args.all:
         print("\n=== Executing All Available Stages & Tests ===")
         run_stage1()
+        run_stage4()
         exit_code = run_tests()
         sys.exit(exit_code)
 
