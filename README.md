@@ -6,13 +6,36 @@ This repository contains the Python-based engineering simulation and closed-loop
 
 ---
 
-## 1. Project Overview & Requirements
+## 1. Project Overview, Completion Status & Requirements
 
 - **Application**: Temperature-controlled laboratory/industrial water bath.
-- **Operating Range**: 30°C to 90°C.
+- **Operating Range (Part A Simulation)**: 30°C to 90°C.
 - **Control Resolution**: 1°C.
-- **Hardware Prototype Range (Part B context)**: 30°C to 60°C.
-- **Stack**: Python 3.14, NumPy, SciPy (`solve_ivp`), Matplotlib, Pandas, Pytest, managed with `uv`.
+- **Hardware Prototype Range (Part B Context)**: 30°C to 60°C.
+- **Tech Stack**: Python 3.14, NumPy, SciPy (`solve_ivp`), Matplotlib, Pandas, Pytest, managed with `uv`.
+- **Current Completion**: **Stages 0, 1, and 2 of 8 complete (3/9 phases, ~33%)** — core open-loop physics and automated model validation are complete; actuator modelling, closed-loop controllers, tuning, and comparative analysis remain.
+
+### Classified Project Objectives
+
+The engineering objectives for Part A are grouped into four functional areas:
+
+#### A. Physical & Thermal Modelling
+1. **Water Heating & Heat Loss**: Model thermal energy storage ($m c_p \frac{dT}{dt}$) and environmental heat dissipation ($UA(T - T_{\text{ambient}})$) using SI units.
+2. **Configurable Physical Plant**: Parameterize mass, specific heat, heat-loss coefficient, and ambient temperature cleanly without hardcoding unmeasured constants.
+
+#### B. Actuator & Closed-Loop Control
+3. **Heater Actuator Modelling**: Represent realistic heater limits ($0 \le P \le P_{\max}$), saturation, and switching/duty-cycle behaviour separately from the water thermal model.
+4. **Feedback Regulation & Setpoints**: Close the temperature feedback loop to track arbitrary user-defined setpoints within the 30°C–90°C range.
+5. **ON/OFF Hysteresis Control**: Implement bang-bang control with configurable deadband/hysteresis width to manage relay switching frequency vs temperature ripple.
+6. **Discrete-Time PID Control**: Implement and systematically tune a discrete PID controller with output clamping, integral anti-windup, and derivative filtering suitable for microcontroller translation.
+
+#### C. Performance Evaluation & Robustness
+7. **Quantitative Metrics**: Measure rise time, settling time, percentage overshoot, steady-state error, IAE, and ISE.
+8. **Comparative Benchmarking**: Compare ON/OFF and PID strategies under identical operating conditions.
+9. **Disturbance & Sensitivity Testing**: Evaluate controller resilience against ambient temperature shifts, varying initial/setpoint temperatures, heater ratings, heat-loss coefficients, and thermal disturbances.
+
+#### D. Reproducibility & Part B Hardware Basis
+10. **Reproducible Engineering Artifacts & Hardware Baseline**: Generate automated `pytest` verification, CSV datasets, and publication-ready plots while clearly distinguishing assumed simulation parameters from experimentally measured parameters for Part B microcontroller validation.
 
 ---
 
@@ -120,26 +143,45 @@ ASI/
 
 ---
 
-## 4. Staged Development Workflow
+## 4. Detailed Staged Roadmap & Progress
 
-- [x] **Stage 0: Repository Inspection and Project Planning** (Completed)
+| Stage | Title | Status | Key Deliverables & Verification |
+| :--- | :--- | :--- | :--- |
+| **0** | Repository Inspection & Planning | **Completed** | Repo audit, `uv`/Python 3.14 setup, mathematical formulation, architecture plan. |
+| **1** | Open-Loop Thermal Modelling | **Completed** | `config.py`, `thermal_model.py` (`solve_ivp` RK45), analytical comparison (max error $2.14 \times 10^{-7\ \circ}\text{C}$), plots & CSV export. |
+| **2** | Model Validation & Testing | **Completed** | `tests/test_thermal_model.py` (20/20 `pytest` checks: zero-power cooling, equilibrium, First Law energy balance, multi-solver parity), `main.py` CLI. |
+| **3** | Heater Modelling | **Next** | Separate `heater.py` actuator model: $P_{\max}$ rating, $0 \le u \le 1$ normalization, power saturation, ON/OFF & PWM switching, unit tests. |
+| **4** | ON/OFF Temperature Controller | Pending | Hysteresis controller (`on_off.py`), setpoint tracking, relay switching cycle & deadband width trade-off plots. |
+| **5** | PID Controller | Pending | Discrete-time PID (`pid.py`) with configurable $T_s$, output saturation, anti-windup, and derivative low-pass filter. |
+| **6** | PID Tuning & Performance Analysis | Pending | Systematic tuning (e.g., step-response / FOPDT method) + `metrics.py` (rise time, settling time, overshoot, SSE, IAE, ISE). |
+| **7** | Controller Comparison & Disturbances | Pending | Head-to-head ON/OFF vs PID benchmarks across setpoints, ambient changes, parameter variations, and thermal load disturbances. |
+| **8** | Final Results & Documentation | Pending | Complete college report documentation, parameter assumption tables, reproducible scripts, and Part B hardware comparison guide. |
+
+### Stage-by-Stage Roadmap Details
+
+- [x] **Stage 0: Repository Inspection and Project Planning**
   - Inspected repository structure, toolchain, Python 3.14 runtime, and Git environment.
   - Documented physical equations, unit conventions, analytical derivations, and system architecture.
-- [ ] **Stage 1: Open-Loop Thermal Modelling**
-  - Implement continuous-time thermal ODE using `scipy.integrate.solve_ivp`.
-  - Simulate open-loop heating and passive cooling trajectories.
-  - Compare numerical results against closed-form analytical solutions to quantify solver residual error.
-- [ ] **Stage 2: Model Validation and Testing**
-  - Pytest automated test suite for energy conservation, equilibrium verification, and parameter sensitivity.
-- [ ] **Stage 3: Heater Modelling**
-  - Actuator sub-model with power saturation ($0 \le P \le P_{\max}$), quantization, and switching logic.
+- [x] **Stage 1: Open-Loop Thermal Modelling**
+  - Implemented `ThermalParameters` and continuous-time thermal ODE using `scipy.integrate.solve_ivp` (RK45).
+  - Simulated open-loop heating ($500\text{ W}$) and passive cooling ($0\text{ W}$) trajectories.
+  - Verified numerical results against closed-form analytical solutions and exported CSV/plot artifacts.
+- [x] **Stage 2: Model Validation and Testing**
+  - Implemented 20 `pytest` tests verifying parameter bounds, monotonic cooling/heating, equilibrium invariance, First Law energy conservation ($<0.05\%$ imbalance), and multi-solver equivalence (`RK45`, `Radau`, `BDF`).
+  - Built unified CLI entrypoint in `main.py`.
+- [ ] **Stage 3: Heater Modelling** *(Next)*
+  - Separate actuator sub-model (`src/water_bath/heater.py`) with configurable max rated power ($P_{\max}$), minimum/maximum control bounds, power saturation clamping, normalized control-to-Watt mapping, and optional switching behaviour.
+  - Dedicated `pytest` suite verifying saturation and actuator boundaries.
 - [ ] **Stage 4: ON/OFF Temperature Controller**
-  - Hysteresis-based bang-bang controller and analysis of limit-cycle switching oscillations.
+  - Hysteresis-based bang-bang controller (`src/water_bath/controllers/on_off.py`).
+  - Demonstrate setpoint tracking, switching frequency, steady-state limit-cycle oscillations, and the effect of hysteresis band width ($\pm\Delta T$).
 - [ ] **Stage 5: PID Controller**
-  - Discrete-time PID controller with anti-windup clamping and low-pass derivative filtering.
+  - Discrete-time PID controller (`src/water_bath/controllers/pid.py`) with configurable sampling interval $T_s$, gains ($K_p, K_i, K_d$), output saturation, integral anti-windup, and filtered derivative term.
 - [ ] **Stage 6: PID Tuning and Performance Analysis**
-  - Systematic tuning methods and transient performance metrics (rise time, settling time, overshoot, IAE, ISE).
+  - Implement quantitative performance evaluator (`src/water_bath/metrics.py`): rise time, settling time, % overshoot, steady-state error, IAE, and ISE.
+  - Apply and document a systematic FOPDT-based tuning procedure (e.g., Ziegler-Nichols / Cohen-Coon / IMC) rather than arbitrary trial-and-error.
 - [ ] **Stage 7: Controller Comparison and Disturbance Testing**
-  - Side-by-side benchmark of ON/OFF vs PID under setpoint transitions, ambient fluctuations, and cold-water disturbances.
+  - Run controlled side-by-side experiments comparing ON/OFF vs PID across varying setpoints, initial temperatures, heater powers, $UA$ values, ambient shifts, and external thermal disturbances.
+  - Generate comparative plots and Pandas/CSV summary tables.
 - [ ] **Stage 8: Final Results and College Project Documentation**
-  - Production of publication-quality comparative plots, CSV data exports, and preparation for Part B microcontroller implementation.
+  - Consolidate final mathematical model docs, assumed vs. to-be-measured parameter tables, controller trade-offs, limitations, reproduction commands, and Part B microcontroller readiness notes.
