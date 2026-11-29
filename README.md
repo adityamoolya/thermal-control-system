@@ -13,7 +13,7 @@ This repository contains the Python-based engineering simulation and closed-loop
 - **Control Resolution**: 1°C.
 - **Hardware Prototype Range (Part B Context)**: 30°C to 60°C.
 - **Tech Stack**: Python 3.14, NumPy, SciPy (`solve_ivp`), Matplotlib, Pandas, Pytest, managed with `uv`.
-- **Current Completion**: **Stages 0, 1, and 2 of 8 complete (3/9 phases, ~33%)** — core open-loop physics and automated model validation are complete; actuator modelling, closed-loop controllers, tuning, and comparative analysis remain.
+- **Current Completion**: **Stages 0, 1, 2, and 3 of 8 complete (4/9 phases, ~44%)** — core open-loop physics, automated model validation, and the decoupled heater actuator model are complete; closed-loop controllers, tuning, and comparative analysis remain.
 
 ### Classified Project Objectives
 
@@ -150,8 +150,8 @@ ASI/
 | **0** | Repository Inspection & Planning | **Completed** | Repo audit, `uv`/Python 3.14 setup, mathematical formulation, architecture plan. |
 | **1** | Open-Loop Thermal Modelling | **Completed** | `config.py`, `thermal_model.py` (`solve_ivp` RK45), analytical comparison (max error $2.14 \times 10^{-7\ \circ}\text{C}$), plots & CSV export. |
 | **2** | Model Validation & Testing | **Completed** | `tests/test_thermal_model.py` (20/20 `pytest` checks: zero-power cooling, equilibrium, First Law energy balance, multi-solver parity), `main.py` CLI. |
-| **3** | Heater Modelling | **Next** | Separate `heater.py` actuator model: $P_{\max}$ rating, $0 \le u \le 1$ normalization, power saturation, ON/OFF & PWM switching, unit tests. |
-| **4** | ON/OFF Temperature Controller | Pending | Hysteresis controller (`on_off.py`), setpoint tracking, relay switching cycle & deadband width trade-off plots. |
+| **3** | Heater Modelling | **Completed** | Separate `heater.py` (`HeaterParameters`, `Heater`): $P_{\max}$ rating, $0 \le u \le 1$ normalization, power saturation, ON/OFF & PWM switching, 15 `pytest` unit tests. |
+| **4** | ON/OFF Temperature Controller | **Next** | Hysteresis controller (`on_off.py`), setpoint tracking, relay switching cycle & deadband width trade-off plots. |
 | **5** | PID Controller | Pending | Discrete-time PID (`pid.py`) with configurable $T_s$, output saturation, anti-windup, and derivative low-pass filter. |
 | **6** | PID Tuning & Performance Analysis | Pending | Systematic tuning (e.g., step-response / FOPDT method) + `metrics.py` (rise time, settling time, overshoot, SSE, IAE, ISE). |
 | **7** | Controller Comparison & Disturbances | Pending | Head-to-head ON/OFF vs PID benchmarks across setpoints, ambient changes, parameter variations, and thermal load disturbances. |
@@ -169,10 +169,10 @@ ASI/
 - [x] **Stage 2: Model Validation and Testing**
   - Implemented 20 `pytest` tests verifying parameter bounds, monotonic cooling/heating, equilibrium invariance, First Law energy conservation ($<0.05\%$ imbalance), and multi-solver equivalence (`RK45`, `Radau`, `BDF`).
   - Built unified CLI entrypoint in `main.py`.
-- [ ] **Stage 3: Heater Modelling** *(Next)*
-  - Separate actuator sub-model (`src/water_bath/heater.py`) with configurable max rated power ($P_{\max}$), minimum/maximum control bounds, power saturation clamping, normalized control-to-Watt mapping, and optional switching behaviour.
-  - Dedicated `pytest` suite verifying saturation and actuator boundaries.
-- [ ] **Stage 4: ON/OFF Temperature Controller**
+- [x] **Stage 3: Heater Modelling**
+  - Implemented separate actuator sub-model (`src/water_bath/heater.py`) with configurable max rated power ($P_{\max}$), minimum/maximum control bounds, power saturation clamping, normalized control-to-Watt mapping, discrete relay `switch()`, and time-proportioned `pwm_power()`.
+  - Added 15 unit and integration tests in `tests/test_heater.py`.
+- [ ] **Stage 4: ON/OFF Temperature Controller** *(Next)*
   - Hysteresis-based bang-bang controller (`src/water_bath/controllers/on_off.py`).
   - Demonstrate setpoint tracking, switching frequency, steady-state limit-cycle oscillations, and the effect of hysteresis band width ($\pm\Delta T$).
 - [ ] **Stage 5: PID Controller**
