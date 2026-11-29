@@ -13,7 +13,7 @@ This repository contains the Python-based engineering simulation and closed-loop
 - **Control Resolution**: 1°C.
 - **Hardware Prototype Range (Part B Context)**: 30°C to 60°C.
 - **Tech Stack**: Python 3.14, NumPy, SciPy (`solve_ivp`), Matplotlib, Pandas, Pytest, managed with `uv`.
-- **Current Completion**: **Stages 0, 1, 2, and 3 of 8 complete (4/9 phases, ~44%)** — core open-loop physics, automated model validation, and the decoupled heater actuator model are complete; closed-loop controllers, tuning, and comparative analysis remain.
+- **Current Completion**: **Stages 0, 1, 2, 3, and 4 of 8 complete (5/9 phases, ~56%)** — open-loop physics, automated validation, heater actuator, and hysteresis ON/OFF control are complete; discrete PID, systematic tuning, and comparative analysis remain.
 
 ### Classified Project Objectives
 
@@ -122,20 +122,19 @@ ASI/
 │       ├── config.py            # Physical constants & system parameters dataclasses
 │       ├── thermal_model.py     # Lumped thermal ODE & analytical solutions
 │       ├── heater.py            # Actuator saturation, limits & duty-cycle switching
-│       ├── controllers/
-│       │   ├── __init__.py
-│       │   ├── on_off.py        # Hysteresis-based bang-bang controller
-│       │   └── pid.py           # Discrete PID with anti-windup & derivative filter
-│       └── metrics.py           # Rise time, settling time, overshoot, IAE, ISE
+│       ├── simulation.py        # Closed-loop discrete-sampling ODE simulation runner
+│       └── controllers/
+│           ├── __init__.py
+│           ├── on_off.py        # Hysteresis-based bang-bang controller
+│           └── pid.py           # Discrete PID with anti-windup & derivative filter
 ├── tests/                       # Automated test suite
 │   ├── conftest.py
 │   ├── test_thermal_model.py
 │   ├── test_heater.py
-│   └── test_controllers.py
+│   └── test_on_off_controller.py
 ├── scripts/                     # Standalone simulation & demonstration scripts
 │   ├── simulate_open_loop.py
-│   ├── simulate_on_off.py
-│   └── simulate_pid.py
+│   └── simulate_on_off_control.py
 └── reports/                     # Simulation results, plots, and CSV tabular data
     ├── plots/
     └── data/
@@ -151,8 +150,8 @@ ASI/
 | **1** | Open-Loop Thermal Modelling | **Completed** | `config.py`, `thermal_model.py` (`solve_ivp` RK45), analytical comparison (max error $2.14 \times 10^{-7\ \circ}\text{C}$), plots & CSV export. |
 | **2** | Model Validation & Testing | **Completed** | `tests/test_thermal_model.py` (20/20 `pytest` checks: zero-power cooling, equilibrium, First Law energy balance, multi-solver parity), `main.py` CLI. |
 | **3** | Heater Modelling | **Completed** | Separate `heater.py` (`HeaterParameters`, `Heater`): $P_{\max}$ rating, $0 \le u \le 1$ normalization, power saturation, ON/OFF & PWM switching, 15 `pytest` unit tests. |
-| **4** | ON/OFF Temperature Controller | **Next** | Hysteresis controller (`on_off.py`), setpoint tracking, relay switching cycle & deadband width trade-off plots. |
-| **5** | PID Controller | Pending | Discrete-time PID (`pid.py`) with configurable $T_s$, output saturation, anti-windup, and derivative low-pass filter. |
+| **4** | ON/OFF Temperature Controller | **Completed** | `on_off.py` (`OnOffController`), `simulation.py`, `simulate_on_off_control.py`, hysteresis trade-off plots/CSVs, 5 `pytest` tests. |
+| **5** | PID Controller | **Next** | Discrete-time PID (`pid.py`) with configurable $T_s$, output saturation, anti-windup, and derivative low-pass filter. |
 | **6** | PID Tuning & Performance Analysis | Pending | Systematic tuning (e.g., step-response / FOPDT method) + `metrics.py` (rise time, settling time, overshoot, SSE, IAE, ISE). |
 | **7** | Controller Comparison & Disturbances | Pending | Head-to-head ON/OFF vs PID benchmarks across setpoints, ambient changes, parameter variations, and thermal load disturbances. |
 | **8** | Final Results & Documentation | Pending | Complete college report documentation, parameter assumption tables, reproducible scripts, and Part B hardware comparison guide. |
@@ -172,10 +171,11 @@ ASI/
 - [x] **Stage 3: Heater Modelling**
   - Implemented separate actuator sub-model (`src/water_bath/heater.py`) with configurable max rated power ($P_{\max}$), minimum/maximum control bounds, power saturation clamping, normalized control-to-Watt mapping, discrete relay `switch()`, and time-proportioned `pwm_power()`.
   - Added 15 unit and integration tests in `tests/test_heater.py`.
-- [ ] **Stage 4: ON/OFF Temperature Controller** *(Next)*
-  - Hysteresis-based bang-bang controller (`src/water_bath/controllers/on_off.py`).
-  - Demonstrate setpoint tracking, switching frequency, steady-state limit-cycle oscillations, and the effect of hysteresis band width ($\pm\Delta T$).
-- [ ] **Stage 5: PID Controller**
+- [x] **Stage 4: ON/OFF Temperature Controller**
+  - Implemented hysteresis-based bang-bang controller (`src/water_bath/controllers/on_off.py`) and reusable sampled closed-loop runner (`src/water_bath/simulation.py`).
+  - Demonstrated setpoint tracking ($60^\circ\text{C}$), relay switching, steady-state oscillations, and hysteresis width trade-offs ($0.5^\circ\text{C}$ vs $2.0^\circ\text{C}$ vs $5.0^\circ\text{C}$) via `scripts/simulate_on_off_control.py`.
+  - Added 5 unit and closed-loop tests in `tests/test_on_off_controller.py`.
+- [ ] **Stage 5: PID Controller** *(Next)*
   - Discrete-time PID controller (`src/water_bath/controllers/pid.py`) with configurable sampling interval $T_s$, gains ($K_p, K_i, K_d$), output saturation, integral anti-windup, and filtered derivative term.
 - [ ] **Stage 6: PID Tuning and Performance Analysis**
   - Implement quantitative performance evaluator (`src/water_bath/metrics.py`): rise time, settling time, % overshoot, steady-state error, IAE, and ISE.
