@@ -33,6 +33,12 @@ def run_stage5() -> None:
     run_pid_demonstration()
 
 
+def run_stage6() -> None:
+    """Execute Stage 6: Systematic PID tuning and performance evaluation."""
+    from scripts.tune_and_evaluate_pid import run_pid_tuning_analysis
+    run_pid_tuning_analysis()
+
+
 def run_tests() -> int:
     """Execute the Pytest automated test suite."""
     import pytest
@@ -53,8 +59,8 @@ def main() -> None:
     parser.add_argument(
         "--stage",
         type=int,
-        choices=[1, 2, 4, 5],
-        help="Run simulation for a specific stage (1: Open-loop, 2: Tests, 4: ON/OFF, 5: PID)",
+        choices=[1, 2, 4, 5, 6],
+        help="Run simulation for a specific stage (1: Open-loop, 2: Tests, 4: ON/OFF, 5: PID, 6: PID Tuning)",
     )
     parser.add_argument(
         "--test",
@@ -87,12 +93,15 @@ def main() -> None:
         run_stage4()
     elif args.stage == 5:
         run_stage5()
+    elif args.stage == 6:
+        run_stage6()
 
     if args.all:
         print("\n=== Executing All Available Stages & Tests ===")
         run_stage1()
         run_stage4()
         run_stage5()
+        run_stage6()
         exit_code = run_tests()
         sys.exit(exit_code)
 
