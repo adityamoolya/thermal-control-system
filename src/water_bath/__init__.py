@@ -3,6 +3,15 @@
 Part A: Mathematical modelling, simulation, and control.
 """
 
+from .comparison import (
+    ComparisonScenario,
+    ControllerBenchmark,
+    HeadToHeadResult,
+    build_nominal_imc_pid_params,
+    compute_energy_kj,
+    count_relay_switches,
+    run_head_to_head,
+)
 from .config import PhysicalConstants, ThermalParameters
 from .controllers import OnOffController, OnOffParameters, PIDController, PIDParameters
 from .heater import Heater, HeaterParameters
@@ -44,4 +53,11 @@ __all__ = [
     "thermal_rate_of_change",
     "analytical_temperature",
     "simulate_open_loop",
+    "ComparisonScenario",
+    "ControllerBenchmark",
+    "HeadToHeadResult",
+    "build_nominal_imc_pid_params",
+    "compute_energy_kj",
+    "count_relay_switches",
+    "run_head_to_head",
 ]
