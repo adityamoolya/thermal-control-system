@@ -13,7 +13,7 @@ This repository contains the Python-based engineering simulation and closed-loop
 - **Control Resolution**: 1°C.
 - **Hardware Prototype Range (Part B Context)**: 30°C to 60°C.
 - **Tech Stack**: Python 3.14, NumPy, SciPy (`solve_ivp`), Matplotlib, Pandas, Pytest, managed with `uv`.
-- **Current Completion**: **Stages 0 through 7 of 8 complete (8/9 phases, ~89%)** — open-loop physics, automated validation, heater actuator, ON/OFF hysteresis control, discrete PID control, systematic FOPDT/IMC tuning, and head-to-head disturbance/sensitivity benchmarking are complete; only Stage 8 final documentation consolidation remains.
+- **Current Completion**: **All Stages (0 through 8 of 8) complete (100%)** — open-loop physics, automated validation, heater actuator, ON/OFF hysteresis control, discrete PID control, systematic FOPDT/IMC tuning, head-to-head disturbance/sensitivity benchmarking, and final college project documentation are complete (`70/70` `pytest` checks passing).
 
 ### Classified Project Objectives
 
@@ -163,7 +163,7 @@ ASI/
 | **5** | PID Controller | **Completed** | `pid.py` (`PIDParameters`, `PIDController` with conditional anti-windup & low-pass derivative filter), `simulate_pid_control.py`, 11 `pytest` tests. |
 | **6** | PID Tuning & Performance Analysis | **Completed** | `metrics.py` (rise time, settling time, overshoot, SSE, IAE, ISE), `tuning.py` (FOPDT identification, IMC-PI/PID, Ziegler-Nichols), 4 strategies compared, 6 `pytest` tests. |
 | **7** | Controller Comparison & Disturbances | **Completed** | `comparison.py`, `compare_controllers.py` (11 scenarios: setpoints, initial temps, ambient drop, cold load, $P_{\max}$ & $UA$ sensitivity), 3 plots + CSV, 13 `pytest` tests. |
-| **8** | Final Results & Documentation | **Next** | Complete college report documentation, parameter assumption tables, reproducible scripts, and Part B hardware comparison guide. |
+| **8** | Final Results & Documentation | **Completed** | Complete college report documentation, assumed vs. measured parameter tables, reproduction guide, numerical results, and Part B hardware transition notes. |
 
 ### Stage-by-Stage Roadmap Details
 
@@ -197,5 +197,114 @@ ASI/
   - Implemented reusable head-to-head benchmarking and actuator effort utilities (`src/water_bath/comparison.py`), including relay switch counting and integrated energy consumption ($\text{kJ}$).
   - Executed 11 controlled comparison scenarios in `scripts/compare_controllers.py` across setpoints ($40^\circ\text{C}, 60^\circ\text{C}, 80^\circ\text{C}$), initial temperatures ($15^\circ\text{C}, 25^\circ\text{C}, 45^\circ\text{C}$), ambient step drop ($25^\circ\text{C} \to 15^\circ\text{C}$), thermal load disturbance ($-250\text{ W}$ pulse), heater power ratings ($300\text{ W}, 500\text{ W}, 800\text{ W}$), and $UA$ variations ($2.0, 5.0, 10.0\text{ W/K}$).
   - Exported `reports/data/stage7_controller_comparison.csv` and 3 multi-panel comparison plots; added 13 `pytest` tests in `tests/test_comparison.py` (70/70 total tests passing).
-- [ ] **Stage 8: Final Results and College Project Documentation** *(Next)*
-  - Consolidate final mathematical model docs, assumed vs. to-be-measured parameter tables, controller trade-offs, limitations, reproduction commands, and Part B microcontroller readiness notes.
+- [x] **Stage 8: Final Results and College Project Documentation** *(Completed)*
+  - Consolidated final mathematical model documentation, assumed vs. to-be-measured parameter tables, controller trade-offs, limitations, reproduction commands, and Part B microcontroller readiness notes.
+  - Verified full end-to-end execution via `uv run python main.py --all` (`70/70` `pytest` checks passing).
+
+
+---
+
+## 5. Assumed vs. To-Be-Measured Parameters (Part A vs. Part B)
+
+To maintain engineering rigour between simulation (Part A) and physical hardware prototyping (Part B), all parameters are explicitly classified below:
+
+| Parameter | Symbol | Part A Value | Classification | Part B Hardware Determination Method |
+| :--- | :---: | :--- | :--- | :--- |
+| **Specific Heat of Water** | $c_p$ | $4184.0\text{ J/(kg}\cdot\text{K)}$ | **Standard Physical Constant** | Literature value for liquid water at $20\text{–}90^\circ\text{C}$. |
+| **Water Mass** | $m$ | $1.0\text{ kg}$ | **Nominal Design Choice** | Measure empty vessel mass vs filled mass on calibrated digital scale ($m = m_{\text{full}} - m_{\text{empty}}$). |
+| **Ambient Temperature** | $T_{\text{ambient}}$ | $25.0^\circ\text{C}$ | **Measured / Environmental** | Read calibrated room thermometer or bath sensor prior to heating. |
+| **Max Heater Power** | $P_{\max}$ | $500.0\text{ W}$ | **Nominal Rated Spec** | Measure AC RMS voltage & current ($P = V_{\text{rms}} I_{\text{rms}}$) across heating element. |
+| **Heat-Loss Coefficient** | $UA$ | $5.0\text{ W/K}$ | **Assumed (Estimated)** | Fit passive cooling curve $T(t) = T_{\text{amb}} + (T_0 - T_{\text{amb}})e^{-t/\tau}$ to extract $\tau$, then $UA = m c_p / \tau$. |
+| **Effective Dead Time** | $\theta$ | $0.5\text{–}5.0\text{ s}$ | **Assumed (Sampling + Lag)** | Perform open-loop step bump test on hardware and measure tangent-intersection delay on reaction curve. |
+
+---
+
+## 6. Simulation Methodology & Controller Architecture
+
+### Discrete-Continuous Hybrid Loop (`simulation.py`)
+Physical microcontroller loops sample at a fixed period $T_s$ (`dt = 1.0 s`) while the thermal plant evolves continuously in time. Our simulation runner mirrors this **Zero-Order Hold (ZOH)** architecture:
+1. Sample current bath temperature $T(t_k)$.
+2. Evaluate controller (`OnOffController.update` or `PIDController.update`) to obtain normalized command $u_k \in [0, 1]$.
+3. Map $u_k$ through `Heater.compute_power(u_k)` with actuator saturation ($[0, P_{\max}]$).
+4. Hold heater power constant over $[t_k, t_k + T_s]$ and integrate the continuous ODE via `scipy.integrate.solve_ivp` (`RK45`, `rtol=1e-6`, `atol=1e-9`).
+
+### Controller Strategies Compared
+- **ON/OFF Hysteresis (`OnOffController`)**: Turns heater ON when $T \le T_{\text{sp}} - H/2$ and OFF when $T \ge T_{\text{sp}} + H/2$. Simple and requires zero tuning, but inherently produces steady-state limit-cycle oscillations and mechanical relay wear.
+- **Discrete PID (`PIDController`)**: Implements backward-Euler integration with **conditional-integration anti-windup**, **derivative-on-measurement** (eliminating setpoint derivative kick), and a **first-order low-pass derivative filter** ($\tau_f = 5\text{ s}$) to reject sensor noise.
+- **Systematic Tuning (`tuning.py`)**: Derives FOPDT parameters analytically ($K = P_{\max}/UA = 100\ ^\circ\text{C/u}$, $\tau = m c_p / UA = 836.8\text{ s}$) and applies **Internal Model Control (IMC)** with **Skogestad SIMC** integral cap ($T_i = \min(\tau, 4(\lambda + \theta))$) alongside classical **Ziegler-Nichols** open-loop rules.
+
+---
+
+## 7. Final Numerical Results & Visual Verification
+
+### Stage 1: Open-Loop Analytical Verification
+- **500 W Heating ($25^\circ\text{C} \to 122.23^\circ\text{C}$ over $3000\text{ s}$)**: Max numerical error $= 2.14 \times 10^{-7\ \circ}\text{C}$, MAE $= 7.64 \times 10^{-8\ \circ}\text{C}$.
+- **0 W Passive Cooling ($80^\circ\text{C} \to 26.53^\circ\text{C}$ over $3000\text{ s}$)**: Max numerical error $= 1.89 \times 10^{-7\ \circ}\text{C}$, MAE $= 4.04 \times 10^{-8\ \circ}\text{C}$.
+
+![Stage 1 Open-Loop Validation](reports/plots/stage1_open_loop_validation.png)
+
+### Stage 4 & Stage 5: Hysteresis Trade-Off & Anti-Windup Protection
+- **ON/OFF Hysteresis ($T_{\text{sp}}=60^\circ\text{C}$, $3000\text{ s}$)**:
+  - $H = 0.5^\circ\text{C}$: $144$ total switches, steady-state ripple $\Delta = 0.54^\circ\text{C}$.
+  - $H = 2.0^\circ\text{C}$: $38$ total switches, steady-state ripple $\Delta = 2.11^\circ\text{C}$.
+  - $H = 5.0^\circ\text{C}$: $15$ total switches, steady-state ripple $\Delta = 5.06^\circ\text{C}$.
+- **PID Anti-Windup ($T_{\text{sp}}=60^\circ\text{C}$, preliminary gains)**:
+  - **Anti-Windup ON**: Peak $60.08^\circ\text{C}$ ($0.08^\circ\text{C}$ overshoot), final error $-0.002^\circ\text{C}$.
+  - **Anti-Windup OFF**: Peak $71.02^\circ\text{C}$ ($11.02^\circ\text{C}$ overshoot) due to integrator windup during warm-up saturation.
+
+![Stage 5 PID Anti-Windup Comparison](reports/plots/stage5_pid_control.png)
+
+### Stage 6: Systematic PID Tuning Comparison ($T_{\text{sp}} = 60^\circ\text{C}$, $1800\text{ s}$)
+
+| Strategy | $K_p$ | $K_i$ | $K_d$ | Rise Time $t_r$ | Settling Time $t_s$ | Overshoot | $\|\text{SSE}\|$ | IAE ($^\circ\text{C}\cdot\text{s}$) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **IMC-PI Conservative ($\lambda=250\text{s}$)** | $0.0334$ | $0.000040$ | $0.000$ | $621.0\text{ s}$ | $1461.0\text{ s}$ | $0.00^\circ\text{C}$ | $0.337^\circ\text{C}$ | $9947.0$ |
+| **IMC-PI Balanced ($\lambda=120\text{s}$)** | $0.0694$ | $0.000144$ | $0.000$ | $388.0\text{ s}$ | $809.0\text{ s}$ | $0.00^\circ\text{C}$ | $0.038^\circ\text{C}$ | $7115.1$ |
+| **IMC-PID Fast ($\lambda=60\text{s}, \theta=5\text{s}$)** | $0.1343$ | $0.000537$ | $0.335$ | $306.0\text{ s}$ | $500.0\text{ s}$ | $0.01^\circ\text{C}$ | $0.000^\circ\text{C}$ | $6163.9$ |
+| **Ziegler-Nichols ($\theta=10\text{s}$)** | $1.0042$ | $0.050208$ | $5.021$ | $287.0\text{ s}$ | $357.0\text{ s}$ | $0.20^\circ\text{C}$ | $0.000^\circ\text{C}$ | $5868.2$ |
+
+![Stage 6 PID Tuning Comparison](reports/plots/stage6_pid_tuning_comparison.png)
+
+### Stage 7: Head-to-Head Comparison, Disturbances & Sensitivity
+
+| Scenario | ON/OFF ($H=2^\circ\text{C}$) | IMC-PID ($\lambda=60\text{s}$) | Engineering Interpretation |
+| :--- | :--- | :--- | :--- |
+| **Baseline ($60^\circ\text{C}$)** | $T_s=\text{N/A}$, $\text{OS}=1.08^\circ\text{C}$, $\text{SSE}=0.5254^\circ\text{C}$, $38\text{ sw}$, $430.0\text{ kJ}$ | $T_s=500.0\text{ s}$, $\text{OS}=0.01^\circ\text{C}$, $\text{SSE}=0.0001^\circ\text{C}$, $0\text{ sw}$, $430.5\text{ kJ}$ | PID eliminates limit-cycle ripple & relay wear at identical energy cost. |
+| **Ambient Drop ($25^\circ\text{C}\to 15^\circ\text{C}$ @15m)** | $57\text{ sw}$, $610.8\text{ kJ}$, $\text{SSE}=0.5173^\circ\text{C}$ | Recovers ($T_s=1058.0\text{ s}$), $\text{SSE}=0.0010^\circ\text{C}$, $609.6\text{ kJ}$ | Integral action raises steady power to match higher ambient loss. |
+| **Cold Load ($-250\text{ W}$ @15–17m)** | $53\text{ sw}$, $571.2\text{ kJ}$, never settles | Recovers ($T_s=1400.0\text{ s}$), $\text{SSE}=0.0048^\circ\text{C}$, $565.5\text{ kJ}$ | PID restores $60^\circ\text{C}$ smoothly after transient heat loss. |
+| **$P_{\max} \in \{300, 800\}\text{ W}$ (Nominal Gains)** | $28\text{–}49\text{ sw}$, $\text{OS}\approx 1.03\text{–}1.10^\circ\text{C}$ | $T_s=879.0\text{ / }297.0\text{ s}$, $\text{OS}\le 0.10^\circ\text{C}$, $\text{SSE}\le 0.0004^\circ\text{C}$ | Nominal IMC-PID remains stable across wide actuator ratings. |
+| **$UA \in \{2.0, 10.0\}\text{ W/K}$ (Nominal Gains)** | $21\text{–}46\text{ sw}$, $\text{SSE}\approx 0.52\text{–}0.53^\circ\text{C}$ | $\text{OS}=0.51^\circ\text{C} / 0.00^\circ\text{C}$, $\text{SSE}\le 0.0008^\circ\text{C}$ | Robust against $\pm 2\times$ uncertainty in unmeasured $UA$. |
+
+![Stage 7 Disturbances](reports/plots/stage7_disturbances.png)
+
+---
+
+## 8. Known Limitations & Engineering Trade-Offs
+
+1. **Spatial Uniformity**: Lumped-capacitance assumes $\text{Bi} < 0.1$; physical hardware requires continuous stirring/circulation to avoid vertical thermal stratification.
+2. **Neglected Evaporative Loss**: Above $60^\circ\text{C}$, open-surface evaporation adds non-linear heat loss not captured by constant $UA$ (mitigated physically with a bath lid).
+3. **Idealized Actuator Lag**: Heating element thermal inertia and sensor sheath lag are approximated as a lumped dead time $\theta$ during PID tuning rather than a second-order thermal node.
+4. **No Active Cooling**: Resistive heaters are unipolar ($P \ge 0$); downward setpoint steps rely solely on passive cooling to $T_{\text{ambient}}$.
+
+---
+
+## 9. Reproducing Results & Part B Hardware Transition
+
+### Reproducibility Commands
+```bash
+# Run every simulation stage (1, 4, 5, 6, 7) and the full pytest suite (70 tests)
+uv run python main.py --all
+
+# Or run individual stages:
+uv run python main.py --stage 1   # Open-loop validation
+uv run python main.py --stage 4   # ON/OFF hysteresis control
+uv run python main.py --stage 5   # Discrete PID & anti-windup
+uv run python main.py --stage 6   # Systematic FOPDT / IMC / ZN tuning
+uv run python main.py --stage 7   # Controller comparison & disturbances
+uv run python main.py --test      # Run 70 pytest verification checks
+```
+
+### Part B Microcontroller Readiness Checklist
+1. **Experimental Calibration**: Run a passive cooling test to measure $\tau$, compute $UA = m c_p / \tau$, and run `identify_fopdt_from_parameters()` + `tune_imc_pid()` with the measured $UA$ and $P_{\max}$.
+2. **Firmware Mapping**: Port `PIDController.update()` directly to C/MicroPython at fixed $T_s = 1.0\text{ s}$ and drive a Solid-State Relay (SSR) via low-frequency time-proportioned PWM (`Heater.pwm_power()` semantics, e.g., $1\text{–}2\text{ s}$ window).
+3. **Hardware Safety**: Add a physical thermal fuse / over-temperature cutoff above $65^\circ\text{C}$ (for the $30\text{–}60^\circ\text{C}$ prototype) and sensor-fault open-circuit detection before energizing the SSR.
