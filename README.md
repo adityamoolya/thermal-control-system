@@ -13,7 +13,7 @@ This repository contains the Python-based engineering simulation and closed-loop
 - **Control Resolution**: 1°C.
 - **Hardware Prototype Range (Part B Context)**: 30°C to 60°C.
 - **Tech Stack**: Python 3.14, NumPy, SciPy (`solve_ivp`), Matplotlib, Pandas, Pytest, managed with `uv`.
-- **Current Completion**: **Stages 0, 1, 2, 3, 4, 5, and 6 of 8 complete (7/9 phases, ~78%)** — open-loop physics, automated validation, heater actuator, ON/OFF hysteresis control, discrete PID control, and systematic PID tuning with performance metrics are complete; comparative disturbance analysis and final documentation remain.
+- **Current Completion**: **Stages 0 through 7 of 8 complete (8/9 phases, ~89%)** — open-loop physics, automated validation, heater actuator, ON/OFF hysteresis control, discrete PID control, systematic FOPDT/IMC tuning, and head-to-head disturbance/sensitivity benchmarking are complete; only Stage 8 final documentation consolidation remains.
 
 ### Classified Project Objectives
 
@@ -125,6 +125,7 @@ ASI/
 │       ├── simulation.py        # Closed-loop discrete-sampling ODE simulation runner
 │       ├── metrics.py           # Performance metrics: rise time, settling time, overshoot, SSE, IAE, ISE
 │       ├── tuning.py            # Systematic FOPDT identification, IMC-PI/PID, and Ziegler-Nichols tuning
+│       ├── comparison.py        # Head-to-head ON/OFF vs PID benchmark & disturbance helpers
 │       └── controllers/
 │           ├── __init__.py
 │           ├── on_off.py        # Hysteresis-based bang-bang controller
@@ -135,12 +136,14 @@ ASI/
 │   ├── test_heater.py
 │   ├── test_on_off_controller.py
 │   ├── test_pid_controller.py
-│   └── test_tuning_and_metrics.py
+│   ├── test_tuning_and_metrics.py
+│   └── test_comparison.py
 ├── scripts/                     # Standalone simulation & demonstration scripts
 │   ├── simulate_open_loop.py
 │   ├── simulate_on_off_control.py
 │   ├── simulate_pid_control.py
-│   └── tune_and_evaluate_pid.py
+│   ├── tune_and_evaluate_pid.py
+│   └── compare_controllers.py
 └── reports/                     # Simulation results, plots, and CSV tabular data
     ├── plots/
     └── data/
@@ -159,8 +162,8 @@ ASI/
 | **4** | ON/OFF Temperature Controller | **Completed** | `on_off.py` (`OnOffController`), `simulation.py`, `simulate_on_off_control.py`, hysteresis trade-off plots/CSVs, 5 `pytest` tests. |
 | **5** | PID Controller | **Completed** | `pid.py` (`PIDParameters`, `PIDController` with conditional anti-windup & low-pass derivative filter), `simulate_pid_control.py`, 11 `pytest` tests. |
 | **6** | PID Tuning & Performance Analysis | **Completed** | `metrics.py` (rise time, settling time, overshoot, SSE, IAE, ISE), `tuning.py` (FOPDT identification, IMC-PI/PID, Ziegler-Nichols), 4 strategies compared, 6 `pytest` tests. |
-| **7** | Controller Comparison & Disturbances | Pending | Head-to-head ON/OFF vs PID benchmarks across setpoints, ambient changes, parameter variations, and thermal load disturbances. |
-| **8** | Final Results & Documentation | Pending | Complete college report documentation, parameter assumption tables, reproducible scripts, and Part B hardware comparison guide. |
+| **7** | Controller Comparison & Disturbances | **Completed** | `comparison.py`, `compare_controllers.py` (11 scenarios: setpoints, initial temps, ambient drop, cold load, $P_{\max}$ & $UA$ sensitivity), 3 plots + CSV, 13 `pytest` tests. |
+| **8** | Final Results & Documentation | **Next** | Complete college report documentation, parameter assumption tables, reproducible scripts, and Part B hardware comparison guide. |
 
 ### Stage-by-Stage Roadmap Details
 
@@ -190,8 +193,9 @@ ASI/
   - Built systematic FOPDT-based tuning module (`src/water_bath/tuning.py`): plant identification ($K = P_{\max}/UA$, $\tau = mc_p/UA$, $\theta = T_s/2$), IMC-PI tuning with Skogestad SIMC integral cap, IMC-PID tuning with derivative action, and classical Ziegler-Nichols open-loop rules.
   - Compared 4 tuning strategies in `scripts/tune_and_evaluate_pid.py`: IMC-PI Conservative ($\lambda=250\text{s}$), IMC-PI Balanced ($\lambda=120\text{s}$), IMC-PID Fast ($\lambda=60\text{s}$), and Ziegler-Nichols. ZN achieved fastest rise/settling times; IMC-PID balanced speed with minimal overshoot.
   - Added 6 unit tests covering metrics calculation, FOPDT parameter validity, IMC/ZN gain correctness, and closed-loop tuning outcomes.
-- [ ] **Stage 7: Controller Comparison and Disturbance Testing** *(Next)*
-  - Run controlled side-by-side experiments comparing ON/OFF vs PID across varying setpoints, initial temperatures, heater powers, $UA$ values, ambient shifts, and external thermal disturbances.
-  - Generate comparative plots and Pandas/CSV summary tables.
-- [ ] **Stage 8: Final Results and College Project Documentation**
+- [x] **Stage 7: Controller Comparison and Disturbance Testing** *(Completed)*
+  - Implemented reusable head-to-head benchmarking and actuator effort utilities (`src/water_bath/comparison.py`), including relay switch counting and integrated energy consumption ($\text{kJ}$).
+  - Executed 11 controlled comparison scenarios in `scripts/compare_controllers.py` across setpoints ($40^\circ\text{C}, 60^\circ\text{C}, 80^\circ\text{C}$), initial temperatures ($15^\circ\text{C}, 25^\circ\text{C}, 45^\circ\text{C}$), ambient step drop ($25^\circ\text{C} \to 15^\circ\text{C}$), thermal load disturbance ($-250\text{ W}$ pulse), heater power ratings ($300\text{ W}, 500\text{ W}, 800\text{ W}$), and $UA$ variations ($2.0, 5.0, 10.0\text{ W/K}$).
+  - Exported `reports/data/stage7_controller_comparison.csv` and 3 multi-panel comparison plots; added 13 `pytest` tests in `tests/test_comparison.py` (70/70 total tests passing).
+- [ ] **Stage 8: Final Results and College Project Documentation** *(Next)*
   - Consolidate final mathematical model docs, assumed vs. to-be-measured parameter tables, controller trade-offs, limitations, reproduction commands, and Part B microcontroller readiness notes.
