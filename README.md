@@ -153,7 +153,7 @@ where $h$ is the convective coefficient, $L_c = V / A_{\text{surface}}$ is the c
 | Thermal resistance    | $R_{\text{th}} = 1/UA$  | K/W     | $1/UA$      | Opposition to heat flow                           |
 | Time constant         | $\tau = m c_p / UA$     | s       | 500–2000    | Response speed to a power step                    |
 | Ambient temperature   | $T_{\text{ambient}}$    | °C      | 20–25       | Environmental boundary condition                  |
-| Heater power          | $P_{\text{heater}}$     | W       | 300–1000    | Rate of thermal energy input                      |
+| Heater power          | $P_{\text{heater}}$     | W       | 250 (nominal) | Rate of thermal energy input                      |
 
 ### Analytical Equilibrium & Transient Solution
 
@@ -201,7 +201,7 @@ Numerical RK45 integration matches the exact closed-form thermal solution to wit
 
 | Test Case                                 | Max Numerical Error        | Mean Absolute Error        |
 | :---------------------------------------- | :------------------------- | :------------------------- |
-| **Heating** (500 W, 25 → 122.23 °C, 3000 s) | $2.14 \times 10^{-7}$ °C   | $7.64 \times 10^{-8}$ °C   |
+| **Heating** (250 W, 25 → 73.61 °C, 3000 s)  | $1.32 \times 10^{-7}$ °C   | $4.96 \times 10^{-8}$ °C   |
 | **Cooling** (0 W, 80 → 26.53 °C, 3000 s)    | $1.89 \times 10^{-7}$ °C   | $4.04 \times 10^{-8}$ °C   |
 
 ![Open-loop analytical validation](reports/plots/stage1_open_loop_validation.png)
@@ -212,13 +212,13 @@ Numerical RK45 integration matches the exact closed-form thermal solution to wit
 
 ### ON/OFF Hysteresis Trade-Off
 
-Tightening the deadband reduces temperature ripple at the expense of significantly higher relay switching frequency:
+Tightening the deadband reduces temperature ripple at the expense of significantly higher relay switching frequency (40 min / 2400 s run at 250 W):
 
 | Hysteresis ($H$) | Time to Setpoint | Total Switches | Peak-to-Peak Ripple |
 | :--------------- | :--------------- | :------------- | :------------------ |
-| 0.5 °C           | 361 s            | 144            | 0.54 °C             |
-| 2.0 °C           | 361 s            | 38             | 2.11 °C             |
-| 5.0 °C           | 361 s            | 15             | 5.06 °C             |
+| 0.5 °C           | 1008 s           | 68             | 0.50 °C             |
+| 2.0 °C           | 1008 s           | 17             | 2.05 °C             |
+| 5.0 °C           | 1008 s           | 7              | 5.02 °C             |
 
 ![ON/OFF hysteresis control](reports/plots/stage4_on_off_control.png)
 
@@ -228,7 +228,7 @@ Tightening the deadband reduces temperature ripple at the expense of significant
 
 ### PID Anti-Windup Protection
 
-During initial warm-up, the heater saturates at 100% duty cycle. Without anti-windup, the integrator accumulates error and drives a **71.02 °C** peak (**11.02 °C** overshoot) for a 60 °C setpoint. Enabling conditional integration keeps the peak at **60.08 °C** (**0.08 °C** overshoot).
+During initial warm-up, the heater saturates at 100% duty cycle (250 W). Without anti-windup, the integrator accumulates error and drives a **69.18 °C** peak (**9.18 °C** overshoot) for a 60 °C setpoint. Enabling conditional integration keeps the peak at **60.16 °C** (**0.16 °C** overshoot).
 
 ![PID anti-windup comparison](reports/plots/stage5_pid_control.png)
 
@@ -238,12 +238,12 @@ During initial warm-up, the heater saturates at 100% duty cycle. Without anti-wi
 
 ### PID Tuning Comparison (60 °C Setpoint)
 
-| Strategy                               | $K_p$  | $K_i$    | $K_d$ | Rise Time | Settling Time | Overshoot | IAE    |
-| :------------------------------------- | :----: | :------: | :---: | :-------: | :-----------: | :-------: | :----: |
-| IMC-PI Conservative ($\lambda=250$ s)  | 0.0334 | 0.000040 | 0.000 | 621 s     | 1461 s        | 0.00 °C   | 9947.0 |
-| IMC-PI Balanced ($\lambda=120$ s)      | 0.0694 | 0.000144 | 0.000 | 388 s     | 809 s         | 0.00 °C   | 7115.1 |
-| **IMC-PID Fast ($\lambda=60$ s)**      | 0.1343 | 0.000537 | 0.335 | 306 s     | 500 s         | 0.01 °C   | 6163.9 |
-| Ziegler-Nichols ($\theta=10$ s)        | 1.0042 | 0.050208 | 5.021 | 287 s     | 357 s         | 0.20 °C   | 5868.2 |
+| Strategy                               | $K_p$  | $K_i$    | $K_d$  | Rise Time | Settling Time | Overshoot | IAE     |
+| :------------------------------------- | :----: | :------: | :----: | :-------: | :-----------: | :-------: | :-----: |
+| IMC-PI Conservative ($\lambda=250$ s)  | 0.0668 | 0.000080 | 0.000  | 1179 s    | N/A (>1800 s) | 0.00 °C   | 17706.9 |
+| IMC-PI Balanced ($\lambda=120$ s)      | 0.1389 | 0.000288 | 0.000  | 837 s     | 1647 s        | 0.00 °C   | 15360.8 |
+| **IMC-PID Fast ($\lambda=60$ s)**      | 0.2686 | 0.001074 | 0.669  | 772 s     | 1172 s        | 0.00 °C   | 14486.6 |
+| Ziegler-Nichols ($\theta=10$ s)        | 2.0083 | 0.100416 | 10.042 | 771 s     | 981 s         | 0.04 °C   | 14178.8 |
 
 Ziegler-Nichols achieves the fastest rise time but introduces aggressive control effort and higher overshoot. **IMC-PID ($\lambda = 60\text{ s}$)** provides the best balance of speed, smoothness, and near-zero overshoot.
 
@@ -257,13 +257,15 @@ Ziegler-Nichols achieves the fastest rise time but introduces aggressive control
 
 Comparing **ON/OFF ($H = 2\text{ °C}$)** against **IMC-PID ($\lambda = 60\text{ s}$)** across 11 operating, disturbance, and parameter-mismatch scenarios:
 
-| Scenario                               | ON/OFF ($H = 2\text{ °C}$)                                           | IMC-PID ($\lambda = 60\text{ s}$)                                         | Key Takeaway                                                         |
-| :------------------------------------- | :------------------------------------------------------------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------------- |
-| **Baseline (60 °C)**                   | Never settles, 1.08 °C overshoot, 0.5254 °C SSE, 38 switches, 430.0 kJ | Settling 500 s, 0.01 °C overshoot, 0.0001 °C SSE, 0 switches, 430.5 kJ    | PID eliminates limit-cycle ripple and relay wear at equal energy cost |
-| **Ambient Drop (25 → 15 °C @ 15 min)** | 57 switches, 610.8 kJ, 0.5173 °C SSE                                 | Recovers, settling 1058 s, 0.0010 °C SSE, 609.6 kJ                        | Integral action smoothly raises steady-state power to match heat loss |
-| **Cold Load (250 W @ 15–17 min)**      | 53 switches, 571.2 kJ, never settles                                 | Recovers, settling 1400 s, 0.0048 °C SSE, 565.5 kJ                        | PID rejects transient thermal loads and returns smoothly to 60 °C    |
-| **Heater Rating (300 W & 800 W)**      | 28–49 switches, 1.03–1.10 °C overshoot                               | Settling 879 s & 297 s, ≤ 0.10 °C overshoot                               | Nominal gains remain stable across different actuator ratings        |
-| **Heat Loss ($UA$ 2.0 & 10.0 W/K)**    | 21–46 switches, 0.52–0.53 °C SSE                                     | Overshoot 0.51 °C & 0.00 °C, ≤ 0.0008 °C SSE                              | Robust to a 2× uncertainty in unmeasured $UA$                        |
+| Scenario                               | ON/OFF ($H = 2\text{ °C}$)                                             | IMC-PID ($\lambda = 60\text{ s}$)                                         | Key Takeaway                                                         |
+| :------------------------------------- | :--------------------------------------------------------------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------------- |
+| **Baseline (60 °C)**                   | Settling 1788 s, 1.02 °C overshoot, 0.5031 °C SSE, 10 switches, 389.5 kJ | Settling 1172 s, 0.00 °C overshoot, 0.0253 °C SSE, 0 switches, 388.9 kJ | PID eliminates limit-cycle ripple and relay wear at equal energy cost |
+| **Ambient Drop (25 → 15 °C @ 15 min)** | Settling 2259 s, 6 switches, 571.5 kJ, 0.4202 °C SSE                   | Settling 1277 s, 0.0021 °C SSE, 568.0 kJ                                  | Integral action smoothly raises steady-state power to match heat loss |
+| **Cold Load (-250 W @ 15–17 min)**     | Never settles, 14 switches, 515.2 kJ, 0.5477 °C SSE                    | Settling 1434 s, 0.0040 °C SSE, 517.3 kJ                                  | PID rejects transient thermal loads and returns smoothly to 60 °C    |
+| **Heater Rating (300 W & 800 W)**      | 28 & 49 switches, 1.03–1.10 °C overshoot                               | Settling 915 s & 258 s, 0.00 °C overshoot, ≤ 0.0007 °C SSE                | Nominal 250 W gains remain stable across higher actuator ratings     |
+| **Heat Loss ($UA$ 2.0 & 10.0 W/K)**    | 2.0 W/K: 13 switches, 0.4878 °C SSE; 10.0 W/K: capped at 50 °C         | 2.0 W/K: settling 754 s, 0.07 °C OS, 0.0020 °C SSE; 10.0 W/K: capped at 50 °C | Tracks cleanly up to the physical $T_{\text{eq}} = T_{\text{amb}} + 250/UA$ limit |
+
+> **Note on physical power limits:** At 250 W with $UA = 5.0\text{ W/K}$ and $T_{\text{amb}} = 25\text{ °C}$, the maximum steady-state equilibrium temperature is $25 + 250/5 = 75\text{ °C}$ (so the 80 °C setpoint sweep saturates at 100% power approaching 75 °C, and the 10.0 W/K high-loss case saturates at 50 °C).
 
 ![Baseline and setpoint tracking](reports/plots/stage7_baseline_and_setpoints.png)
 
@@ -291,7 +293,7 @@ Comparing **ON/OFF ($H = 2\text{ °C}$)** against **IMC-PID ($\lambda = 60\text{
 | Specific heat of water | 4184 J/(kg·K)    | Standard constant          | Literature value for 20–90 °C                         |
 | Water mass             | 1.0 kg           | Nominal design choice      | Mass difference between full and empty vessel         |
 | Ambient temperature    | 25.0 °C          | Environmental              | Calibrated thermometer reading prior to heating       |
-| Maximum heater power   | 500.0 W          | Nominal rating             | Measured RMS voltage and current                      |
+| Maximum heater power   | 250.0 W          | Nominal rating             | Measured RMS voltage and current                      |
 | Heat loss coefficient  | 5.0 W/K          | Assumed estimate           | Fit passive cooling curve, then $UA = m c_p / \tau$   |
 | Effective dead time    | 0.5–5.0 s        | Assumed (sampling + lag)   | Open-loop step bump test (tangent intersection)       |
 

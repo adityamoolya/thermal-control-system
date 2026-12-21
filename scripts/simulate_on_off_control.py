@@ -2,7 +2,7 @@
 
 Demonstrates:
 1. Closed-loop setpoint tracking (e.g., 25°C -> 60°C).
-2. Discrete heater relay switching (0 W vs 500 W).
+2. Discrete heater relay switching (0 W vs 250 W).
 3. Steady-state limit-cycle oscillations around the setpoint.
 4. Effect of hysteresis deadband width (0.5°C vs 2.0°C vs 5.0°C) on
    temperature ripple and relay switching frequency.
@@ -39,11 +39,11 @@ def run_on_off_demonstration() -> None:
         ua=5.0,
         ambient_temperature=25.0,
     )
-    heater = Heater(HeaterParameters(max_power=500.0, min_power=0.0))
+    heater = Heater(HeaterParameters(max_power=250.0, min_power=0.0))
 
     setpoint = 60.0
     initial_temp = 25.0
-    duration_s = 1800.0  # 30 minutes
+    duration_s = 2400.0  # 40 minutes
     dt = 1.0  # 1-second microcontroller sampling loop
     hysteresis_widths = [0.5, 2.0, 5.0]
 
@@ -71,8 +71,8 @@ def run_on_off_demonstration() -> None:
         )
         results[width] = res
 
-        # Steady-state window: second half of simulation (t >= 900 s) after initial warm-up
-        ss_mask = res.time >= 900.0
+        # Steady-state window: after initial warm-up and first limit-cycle turn-off (t >= 1500 s)
+        ss_mask = res.time >= 1500.0
         ss_temp = res.temperature[ss_mask]
         ss_ctrl = res.control_signal[ss_mask]
 

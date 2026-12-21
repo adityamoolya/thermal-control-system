@@ -2,7 +2,7 @@
 
 Demonstrates:
 1. Smooth setpoint tracking (25°C -> 60°C) using discrete PID control.
-2. Continuous proportional/integral/derivative power modulation settling at 175 W (35%).
+2. Continuous proportional/integral/derivative power modulation settling at 175 W (70%).
 3. Anti-windup protection: comparing conditional integration (anti-windup ON)
    against naive integration (anti-windup OFF) during initial 100% saturation.
 
@@ -36,7 +36,7 @@ def run_pid_demonstration() -> None:
         ua=5.0,
         ambient_temperature=25.0,
     )
-    heater = Heater(HeaterParameters(max_power=500.0, min_power=0.0))
+    heater = Heater(HeaterParameters(max_power=250.0, min_power=0.0))
 
     setpoint = 60.0
     initial_temp = 25.0

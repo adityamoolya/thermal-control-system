@@ -44,7 +44,7 @@ def run_pid_tuning_analysis() -> None:
         ua=5.0,
         ambient_temperature=25.0,
     )
-    heater_params = HeaterParameters(max_power=500.0, min_power=0.0)
+    heater_params = HeaterParameters(max_power=250.0, min_power=0.0)
     heater = Heater(heater_params)
 
     setpoint = 60.0
