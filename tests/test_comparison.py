@@ -52,7 +52,7 @@ class TestHeadToHeadComparison:
         assert res.on_off.relay_switches > 0
         assert res.pid.relay_switches == 0
 
-    @pytest.mark.parametrize("setpoint_c", [40.0, 60.0])
+    @pytest.mark.parametrize("setpoint_c", [30.0, 45.0, 60.0, 75.0, 90.0])
     def test_setpoint_sweep_tracking(self, setpoint_c: float) -> None:
         sc = ComparisonScenario(
             name=f"SP {setpoint_c}",
@@ -67,24 +67,6 @@ class TestHeadToHeadComparison:
 
         assert res.pid.metrics.steady_state_abs_error_c < 0.05
         assert abs(res.on_off.result.temperature[-1] - setpoint_c) <= 1.5
-
-    def test_unreachable_setpoint_saturates_with_250w_heater(self) -> None:
-        sc = ComparisonScenario(
-            name="SP 80.0",
-            category="setpoint_sweep",
-            thermal_params=ThermalParameters(),
-            heater_params=HeaterParameters(),
-            setpoint_c=80.0,
-            initial_temp_c=25.0,
-            duration_s=2400.0,
-        )
-        res = run_head_to_head(sc, hysteresis_c=2.0)
-
-        # Max equilibrium at 250 W and UA=5 W/K is 75°C; both controllers saturate at 250 W
-        assert res.pid.result.heater_power[-1] == pytest.approx(250.0)
-        assert res.on_off.relay_switches == 0
-        assert res.pid.result.temperature[-1] < 75.0
-        assert res.pid.result.temperature[-1] > 70.0
 
     def test_ambient_drop_disturbance_rejection(self) -> None:
         sc = ComparisonScenario(

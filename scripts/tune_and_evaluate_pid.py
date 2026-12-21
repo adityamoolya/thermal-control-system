@@ -36,7 +36,7 @@ from water_bath.tuning import (
 )
 
 
-def run_pid_tuning_analysis() -> None:
+def run_pid_tuning_analysis(setpoint: float = 60.0) -> None:
     """Run systematic PID tuning comparison and export metrics & plots."""
     thermal_params = ThermalParameters(
         mass_water=1.0,
@@ -44,10 +44,9 @@ def run_pid_tuning_analysis() -> None:
         ua=5.0,
         ambient_temperature=25.0,
     )
-    heater_params = HeaterParameters(max_power=250.0, min_power=0.0)
+    heater_params = HeaterParameters(max_power=450.0, min_power=0.0)
     heater = Heater(heater_params)
 
-    setpoint = 60.0
     initial_temp = 25.0
     duration_s = 1800.0
     dt = 1.0

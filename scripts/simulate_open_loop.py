@@ -1,7 +1,7 @@
 """Open-loop thermal simulation demonstration and analytical verification script.
 
 Demonstrates:
-1. Heating curve under constant 250 W heater power from 25°C ambient.
+1. Heating curve under constant 450 W heater power from 25°C ambient.
 2. Passive cooling curve (0 W) from 80°C down towards ambient.
 3. Theoretical equilibrium temperature comparison.
 4. Numerical integration accuracy verification against the analytical solution.
@@ -52,7 +52,7 @@ def run_open_loop_demonstration() -> None:
     duration = 3000.0  # seconds
 
     # --- Scenario A: Constant Heating ---
-    heater_power_heat = 250.0  # Watts
+    heater_power_heat = 450.0  # Watts
     t_eq_heat = params.equilibrium_temperature(heater_power_heat)
     print(f"\n[Scenario A: Heating from 25.0°C with {heater_power_heat:.0f} W]")
     print(f"Theoretical Equilibrium T_eq = {params.ambient_temperature} + ({heater_power_heat} / {params.ua}) = {t_eq_heat:.2f} °C")

@@ -2,7 +2,7 @@
 
 Demonstrates:
 1. Closed-loop setpoint tracking (e.g., 25°C -> 60°C).
-2. Discrete heater relay switching (0 W vs 250 W).
+2. Discrete heater relay switching (0 W vs 450 W).
 3. Steady-state limit-cycle oscillations around the setpoint.
 4. Effect of hysteresis deadband width (0.5°C vs 2.0°C vs 5.0°C) on
    temperature ripple and relay switching frequency.
@@ -31,7 +31,7 @@ def count_switches(control_signal: np.ndarray) -> int:
     return int(np.sum(np.abs(np.diff(control_signal)) > 0.5))
 
 
-def run_on_off_demonstration() -> None:
+def run_on_off_demonstration(setpoint: float = 60.0) -> None:
     """Execute ON/OFF hysteresis sweep, print metrics, and export plots/CSVs."""
     thermal_params = ThermalParameters(
         mass_water=1.0,
@@ -39,11 +39,10 @@ def run_on_off_demonstration() -> None:
         ua=5.0,
         ambient_temperature=25.0,
     )
-    heater = Heater(HeaterParameters(max_power=250.0, min_power=0.0))
+    heater = Heater(HeaterParameters(max_power=450.0, min_power=0.0))
 
-    setpoint = 60.0
     initial_temp = 25.0
-    duration_s = 2400.0  # 40 minutes
+    duration_s = 1800.0  # 30 minutes
     dt = 1.0  # 1-second microcontroller sampling loop
     hysteresis_widths = [0.5, 2.0, 5.0]
 
@@ -71,8 +70,8 @@ def run_on_off_demonstration() -> None:
         )
         results[width] = res
 
-        # Steady-state window: after initial warm-up and first limit-cycle turn-off (t >= 1500 s)
-        ss_mask = res.time >= 1500.0
+        # Steady-state window: after initial warm-up (t >= 1200 s allows up to 90°C to reach setpoint)
+        ss_mask = res.time >= 1200.0
         ss_temp = res.temperature[ss_mask]
         ss_ctrl = res.control_signal[ss_mask]
 

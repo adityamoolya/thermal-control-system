@@ -23,7 +23,7 @@ class HeaterParameters:
             Must satisfy max_control > min_control.
     """
 
-    max_power: float = 250.0
+    max_power: float = 450.0
     min_power: float = 0.0
     min_control: float = 0.0
     max_control: float = 1.0

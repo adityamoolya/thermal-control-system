@@ -22,7 +22,7 @@ class TestHeaterParametersValidation:
 
     def test_default_parameters(self) -> None:
         params = HeaterParameters()
-        assert params.max_power == 250.0
+        assert params.max_power == 450.0
         assert params.min_power == 0.0
         assert params.min_control == 0.0
         assert params.max_control == 1.0

@@ -2,8 +2,8 @@
 
 Benchmarks hysteresis ON/OFF control (H = 2.0°C) against systematically tuned
 IMC-PID (lambda = 60 s, theta = 5 s) under identical plant and operating conditions:
-1. Baseline step response (25°C -> 60°C)
-2. Setpoint sweep (40°C, 60°C, 80°C)
+1. Baseline step response (25°C -> 60°C, or --setpoint override)
+2. Setpoint sweep (30°C, 45°C, 60°C, 75°C, 90°C)
 3. Initial temperature variations (15°C cold start, 25°C room, 45°C warm start)
 4. Ambient temperature step drop (25°C -> 15°C at t = 900 s)
 5. Thermal load disturbance (-250 W pulse from t = 900 s to t = 1020 s)
@@ -46,114 +46,122 @@ def _cold_load_disturbance(t: float) -> float:
     return -250.0 if 900.0 <= t < 1020.0 else 0.0
 
 
-def build_scenarios() -> list[ComparisonScenario]:
+def build_scenarios(baseline_setpoint: float = 60.0) -> list[ComparisonScenario]:
     """Construct the complete Stage 7 benchmark and disturbance suite."""
     nom_thermal = ThermalParameters(mass_water=1.0, c_p=4184.0, ua=5.0, ambient_temperature=25.0)
-    nom_heater = HeaterParameters(max_power=250.0, min_power=0.0)
+    nom_heater = HeaterParameters(max_power=450.0, min_power=0.0)
+    base_name = f"Baseline ({baseline_setpoint:g}°C)"
 
-    return [
+    scenarios = [
         # 1. Baseline
         ComparisonScenario(
-            name="Baseline (60°C)",
+            name=base_name,
             category="baseline",
             thermal_params=nom_thermal,
             heater_params=nom_heater,
-            setpoint_c=60.0,
+            setpoint_c=baseline_setpoint,
             initial_temp_c=25.0,
-        ),
-        # 2. Setpoint sweep
-        ComparisonScenario(
-            name="Setpoint 40°C",
-            category="setpoint_sweep",
-            thermal_params=nom_thermal,
-            heater_params=nom_heater,
-            setpoint_c=40.0,
-            initial_temp_c=25.0,
-        ),
-        ComparisonScenario(
-            name="Setpoint 80°C",
-            category="setpoint_sweep",
-            thermal_params=nom_thermal,
-            heater_params=nom_heater,
-            setpoint_c=80.0,
-            initial_temp_c=25.0,
-            duration_s=2400.0,
-        ),
-        # 3. Initial temperature variations
-        ComparisonScenario(
-            name="Cold Start (15°C -> 60°C)",
-            category="initial_temp",
-            thermal_params=nom_thermal,
-            heater_params=nom_heater,
-            setpoint_c=60.0,
-            initial_temp_c=15.0,
-        ),
-        ComparisonScenario(
-            name="Warm Start (45°C -> 60°C)",
-            category="initial_temp",
-            thermal_params=nom_thermal,
-            heater_params=nom_heater,
-            setpoint_c=60.0,
-            initial_temp_c=45.0,
-        ),
-        # 4. Disturbances
-        ComparisonScenario(
-            name="Ambient Drop (25°C -> 15°C @15m)",
-            category="disturbance",
-            thermal_params=nom_thermal,
-            heater_params=nom_heater,
-            setpoint_c=60.0,
-            initial_temp_c=25.0,
-            duration_s=2400.0,
-            ambient_func=_ambient_drop_func,
-        ),
-        ComparisonScenario(
-            name="Cold Load (-250W @15-17m)",
-            category="disturbance",
-            thermal_params=nom_thermal,
-            heater_params=nom_heater,
-            setpoint_c=60.0,
-            initial_temp_c=25.0,
-            duration_s=2400.0,
-            disturbance_power_func=_cold_load_disturbance,
-        ),
-        # 5. Heater power variations
-        ComparisonScenario(
-            name="Heater 300 W",
-            category="heater_power",
-            thermal_params=nom_thermal,
-            heater_params=HeaterParameters(max_power=300.0, min_power=0.0),
-            setpoint_c=60.0,
-            initial_temp_c=25.0,
-            duration_s=2400.0,
-        ),
-        ComparisonScenario(
-            name="Heater 800 W",
-            category="heater_power",
-            thermal_params=nom_thermal,
-            heater_params=HeaterParameters(max_power=800.0, min_power=0.0),
-            setpoint_c=60.0,
-            initial_temp_c=25.0,
-        ),
-        # 6. Heat loss UA variations
-        ComparisonScenario(
-            name="Insulated (UA = 2.0 W/K)",
-            category="ua_variation",
-            thermal_params=ThermalParameters(mass_water=1.0, c_p=4184.0, ua=2.0, ambient_temperature=25.0),
-            heater_params=nom_heater,
-            setpoint_c=60.0,
-            initial_temp_c=25.0,
-        ),
-        ComparisonScenario(
-            name="High Loss (UA = 10.0 W/K)",
-            category="ua_variation",
-            thermal_params=ThermalParameters(mass_water=1.0, c_p=4184.0, ua=10.0, ambient_temperature=25.0),
-            heater_params=nom_heater,
-            setpoint_c=60.0,
-            initial_temp_c=25.0,
-            duration_s=2400.0,
+            duration_s=2400.0 if baseline_setpoint >= 75.0 else 1800.0,
         ),
     ]
+
+    # 2. Setpoint sweep across full 30-90°C operating spec
+    for sp in (30.0, 45.0, 60.0, 75.0, 90.0):
+        if sp == baseline_setpoint:
+            continue
+        scenarios.append(
+            ComparisonScenario(
+                name=f"Setpoint {sp:g}°C",
+                category="setpoint_sweep",
+                thermal_params=nom_thermal,
+                heater_params=nom_heater,
+                setpoint_c=sp,
+                initial_temp_c=25.0,
+                duration_s=2400.0 if sp >= 75.0 else 1800.0,
+            )
+        )
+
+    scenarios.extend(
+        [
+            # 3. Initial temperature variations
+            ComparisonScenario(
+                name=f"Cold Start (15°C -> {baseline_setpoint:g}°C)",
+                category="initial_temp",
+                thermal_params=nom_thermal,
+                heater_params=nom_heater,
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=15.0,
+                duration_s=2400.0 if baseline_setpoint >= 75.0 else 1800.0,
+            ),
+            ComparisonScenario(
+                name=f"Warm Start (45°C -> {baseline_setpoint:g}°C)",
+                category="initial_temp",
+                thermal_params=nom_thermal,
+                heater_params=nom_heater,
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=45.0,
+                duration_s=2400.0 if baseline_setpoint >= 75.0 else 1800.0,
+            ),
+            # 4. Disturbances
+            ComparisonScenario(
+                name="Ambient Drop (25°C -> 15°C @15m)",
+                category="disturbance",
+                thermal_params=nom_thermal,
+                heater_params=nom_heater,
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=25.0,
+                duration_s=2400.0,
+                ambient_func=_ambient_drop_func,
+            ),
+            ComparisonScenario(
+                name="Cold Load (-250W @15-17m)",
+                category="disturbance",
+                thermal_params=nom_thermal,
+                heater_params=nom_heater,
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=25.0,
+                duration_s=2400.0,
+                disturbance_power_func=_cold_load_disturbance,
+            ),
+            # 5. Heater power variations
+            ComparisonScenario(
+                name="Heater 300 W",
+                category="heater_power",
+                thermal_params=nom_thermal,
+                heater_params=HeaterParameters(max_power=300.0, min_power=0.0),
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=25.0,
+                duration_s=2400.0,
+            ),
+            ComparisonScenario(
+                name="Heater 800 W",
+                category="heater_power",
+                thermal_params=nom_thermal,
+                heater_params=HeaterParameters(max_power=800.0, min_power=0.0),
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=25.0,
+            ),
+            # 6. Heat loss UA variations
+            ComparisonScenario(
+                name="Insulated (UA = 2.0 W/K)",
+                category="ua_variation",
+                thermal_params=ThermalParameters(mass_water=1.0, c_p=4184.0, ua=2.0, ambient_temperature=25.0),
+                heater_params=nom_heater,
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=25.0,
+            ),
+            ComparisonScenario(
+                name="High Loss (UA = 10.0 W/K)",
+                category="ua_variation",
+                thermal_params=ThermalParameters(mass_water=1.0, c_p=4184.0, ua=10.0, ambient_temperature=25.0),
+                heater_params=nom_heater,
+                setpoint_c=baseline_setpoint,
+                initial_temp_c=25.0,
+                duration_s=2400.0,
+            ),
+        ]
+    )
+    return scenarios
 
 
 def _benchmark_to_row(scenario: ComparisonScenario, bench: ControllerBenchmark) -> dict:
@@ -179,16 +187,19 @@ def _benchmark_to_row(scenario: ComparisonScenario, bench: ControllerBenchmark) 
     }
 
 
-def _plot_baseline_and_setpoints(results: dict[str, HeadToHeadResult], out_path: Path) -> None:
+def _plot_baseline_and_setpoints(
+    results: dict[str, HeadToHeadResult], out_path: Path, baseline_setpoint: float = 60.0
+) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(13, 8))
+    base_name = f"Baseline ({baseline_setpoint:g}°C)"
 
     # Top-left: Baseline temperature
-    base = results["Baseline (60°C)"]
+    base = results[base_name]
     ax = axes[0, 0]
     ax.plot(base.on_off.result.time / 60.0, base.on_off.result.temperature, "tab:red", ls="--", lw=1.6, label="ON/OFF (H=2°C)")
     ax.plot(base.pid.result.time / 60.0, base.pid.result.temperature, "tab:green", lw=1.8, label="IMC-PID (λ=60s)")
-    ax.axhline(60.0, color="black", ls=":", lw=1.1, label="Setpoint (60°C)")
-    ax.set_title("Baseline Step Response (25°C -> 60°C)", fontweight="bold")
+    ax.axhline(baseline_setpoint, color="black", ls=":", lw=1.1, label=f"Setpoint ({baseline_setpoint:g}°C)")
+    ax.set_title(f"Baseline Step Response (25°C -> {baseline_setpoint:g}°C)", fontweight="bold")
     ax.set_ylabel("Temperature [°C]")
     ax.grid(True, ls="--", alpha=0.5)
     ax.legend(fontsize=8)
@@ -199,32 +210,38 @@ def _plot_baseline_and_setpoints(results: dict[str, HeadToHeadResult], out_path:
     ax_p.plot(base.pid.result.time / 60.0, base.pid.result.heater_power, "tab:green", lw=1.6, label="IMC-PID Power")
     ax_p.set_xlabel("Time [minutes]")
     ax_p.set_ylabel("Heater Power [W]")
-    ax_p.set_ylim(-15, 280)
+    ax_p.set_ylim(-25, 490)
     ax_p.grid(True, ls="--", alpha=0.5)
     ax_p.legend(fontsize=8)
 
-    # Top-right: Setpoint sweep (40°C, 60°C, 80°C)
+    # Top-right: Setpoint sweep (30°C, 45°C, 60°C, 75°C, 90°C)
     ax_sp = axes[0, 1]
-    sp_keys = ["Setpoint 40°C", "Baseline (60°C)", "Setpoint 80°C"]
-    colors = ["tab:blue", "tab:green", "tab:orange"]
-    for key, col in zip(sp_keys, colors):
+    sp_values = (30.0, 45.0, 60.0, 75.0, 90.0)
+    sp_keys = [base_name if sp == baseline_setpoint else f"Setpoint {sp:g}°C" for sp in sp_values]
+    sp_colors = ["tab:purple", "tab:blue", "tab:green", "tab:orange", "tab:red"]
+    for key, col in zip(sp_keys, sp_colors):
         r = results[key]
-        ax_sp.plot(r.pid.result.time / 60.0, r.pid.result.temperature, color=col, lw=1.8, label=f"PID ({r.scenario.setpoint_c:.0f}°C)")
-        ax_sp.plot(r.on_off.result.time / 60.0, r.on_off.result.temperature, color=col, ls="--", lw=1.2, alpha=0.75, label=f"ON/OFF ({r.scenario.setpoint_c:.0f}°C)")
-    ax_sp.set_title("Setpoint Sweep (40°C, 60°C, 80°C)", fontweight="bold")
+        ax_sp.plot(r.pid.result.time / 60.0, r.pid.result.temperature, color=col, lw=1.8, label=f"PID ({r.scenario.setpoint_c:g}°C)")
+        ax_sp.plot(r.on_off.result.time / 60.0, r.on_off.result.temperature, color=col, ls="--", lw=1.1, alpha=0.65)
+    ax_sp.set_title("Setpoint Sweep (30°C, 45°C, 60°C, 75°C, 90°C)", fontweight="bold")
     ax_sp.set_ylabel("Temperature [°C]")
     ax_sp.grid(True, ls="--", alpha=0.5)
     ax_sp.legend(fontsize=7.5, ncol=2)
 
     # Bottom-right: Initial temperature sweep
     ax_init = axes[1, 1]
-    init_keys = ["Cold Start (15°C -> 60°C)", "Baseline (60°C)", "Warm Start (45°C -> 60°C)"]
-    for key, col in zip(init_keys, colors):
+    init_keys = [
+        f"Cold Start (15°C -> {baseline_setpoint:g}°C)",
+        base_name,
+        f"Warm Start (45°C -> {baseline_setpoint:g}°C)",
+    ]
+    init_colors = ["tab:blue", "tab:green", "tab:orange"]
+    for key, col in zip(init_keys, init_colors):
         r = results[key]
         ax_init.plot(r.pid.result.time / 60.0, r.pid.result.temperature, color=col, lw=1.8, label=f"PID T0={r.scenario.initial_temp_c:.0f}°C")
         ax_init.plot(r.on_off.result.time / 60.0, r.on_off.result.temperature, color=col, ls="--", lw=1.2, alpha=0.75)
-    ax_init.axhline(60.0, color="black", ls=":", lw=1.0)
-    ax_init.set_title("Initial Temperature Variations -> 60°C", fontweight="bold")
+    ax_init.axhline(baseline_setpoint, color="black", ls=":", lw=1.0)
+    ax_init.set_title(f"Initial Temperature Variations -> {baseline_setpoint:g}°C", fontweight="bold")
     ax_init.set_xlabel("Time [minutes]")
     ax_init.set_ylabel("Temperature [°C]")
     ax_init.grid(True, ls="--", alpha=0.5)
@@ -236,7 +253,9 @@ def _plot_baseline_and_setpoints(results: dict[str, HeadToHeadResult], out_path:
     plt.close()
 
 
-def _plot_disturbances(results: dict[str, HeadToHeadResult], out_path: Path) -> None:
+def _plot_disturbances(
+    results: dict[str, HeadToHeadResult], out_path: Path, baseline_setpoint: float = 60.0
+) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(13, 8), sharex=True)
 
     dist_keys = ["Ambient Drop (25°C -> 15°C @15m)", "Cold Load (-250W @15-17m)"]
@@ -247,11 +266,11 @@ def _plot_disturbances(results: dict[str, HeadToHeadResult], out_path: Path) -> 
 
         ax_t.plot(r.on_off.result.time / 60.0, r.on_off.result.temperature, "tab:red", ls="--", lw=1.5, label="ON/OFF (H=2°C)")
         ax_t.plot(r.pid.result.time / 60.0, r.pid.result.temperature, "tab:green", lw=1.8, label="IMC-PID (λ=60s)")
-        ax_t.axhline(60.0, color="black", ls=":", lw=1.1, label="Setpoint (60°C)")
+        ax_t.axhline(baseline_setpoint, color="black", ls=":", lw=1.1, label=f"Setpoint ({baseline_setpoint:g}°C)")
         ax_t.axvline(15.0, color="gray", ls="-.", lw=1.0, label="Disturbance Onset (15m)")
         ax_t.set_title(key, fontweight="bold")
         ax_t.set_ylabel("Temperature [°C]")
-        ax_t.set_ylim(52.0, 63.0)
+        ax_t.set_ylim(baseline_setpoint - 8.0, baseline_setpoint + 3.0)
         ax_t.grid(True, ls="--", alpha=0.5)
         ax_t.legend(fontsize=8, loc="lower right")
 
@@ -260,7 +279,7 @@ def _plot_disturbances(results: dict[str, HeadToHeadResult], out_path: Path) -> 
         ax_p.axvline(15.0, color="gray", ls="-.", lw=1.0)
         ax_p.set_xlabel("Time [minutes]")
         ax_p.set_ylabel("Heater Power [W]")
-        ax_p.set_ylim(-15, 280)
+        ax_p.set_ylim(-25, 490)
         ax_p.grid(True, ls="--", alpha=0.5)
         ax_p.legend(fontsize=8, loc="upper right")
 
@@ -270,12 +289,15 @@ def _plot_disturbances(results: dict[str, HeadToHeadResult], out_path: Path) -> 
     plt.close()
 
 
-def _plot_parameter_sensitivity(results: dict[str, HeadToHeadResult], out_path: Path) -> None:
+def _plot_parameter_sensitivity(
+    results: dict[str, HeadToHeadResult], out_path: Path, baseline_setpoint: float = 60.0
+) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(13, 8))
     colors = ["tab:blue", "tab:green", "tab:orange"]
+    base_name = f"Baseline ({baseline_setpoint:g}°C)"
 
     # Heater power variations
-    pwr_keys = ["Heater 300 W", "Baseline (60°C)", "Heater 800 W"]
+    pwr_keys = ["Heater 300 W", base_name, "Heater 800 W"]
     ax_p_pid = axes[0, 0]
     ax_p_oo = axes[1, 0]
     for key, col in zip(pwr_keys, colors):
@@ -283,8 +305,8 @@ def _plot_parameter_sensitivity(results: dict[str, HeadToHeadResult], out_path: 
         label = f"P_max = {r.scenario.heater_params.max_power:.0f} W"
         ax_p_pid.plot(r.pid.result.time / 60.0, r.pid.result.temperature, color=col, lw=1.8, label=label)
         ax_p_oo.plot(r.on_off.result.time / 60.0, r.on_off.result.temperature, color=col, ls="--", lw=1.5, label=label)
-    ax_p_pid.axhline(60.0, color="black", ls=":", lw=1.0)
-    ax_p_oo.axhline(60.0, color="black", ls=":", lw=1.0)
+    ax_p_pid.axhline(baseline_setpoint, color="black", ls=":", lw=1.0)
+    ax_p_oo.axhline(baseline_setpoint, color="black", ls=":", lw=1.0)
     ax_p_pid.set_title("IMC-PID: Heater Power Sensitivity", fontweight="bold")
     ax_p_oo.set_title("ON/OFF: Heater Power Sensitivity", fontweight="bold")
     ax_p_pid.set_ylabel("Temperature [°C]")
@@ -296,7 +318,7 @@ def _plot_parameter_sensitivity(results: dict[str, HeadToHeadResult], out_path: 
     ax_p_oo.legend(fontsize=8)
 
     # UA variations
-    ua_keys = ["Insulated (UA = 2.0 W/K)", "Baseline (60°C)", "High Loss (UA = 10.0 W/K)"]
+    ua_keys = ["Insulated (UA = 2.0 W/K)", base_name, "High Loss (UA = 10.0 W/K)"]
     ax_u_pid = axes[0, 1]
     ax_u_oo = axes[1, 1]
     for key, col in zip(ua_keys, colors):
@@ -304,8 +326,8 @@ def _plot_parameter_sensitivity(results: dict[str, HeadToHeadResult], out_path: 
         label = f"UA = {r.scenario.thermal_params.ua:.1f} W/K"
         ax_u_pid.plot(r.pid.result.time / 60.0, r.pid.result.temperature, color=col, lw=1.8, label=label)
         ax_u_oo.plot(r.on_off.result.time / 60.0, r.on_off.result.temperature, color=col, ls="--", lw=1.5, label=label)
-    ax_u_pid.axhline(60.0, color="black", ls=":", lw=1.0)
-    ax_u_oo.axhline(60.0, color="black", ls=":", lw=1.0)
+    ax_u_pid.axhline(baseline_setpoint, color="black", ls=":", lw=1.0)
+    ax_u_oo.axhline(baseline_setpoint, color="black", ls=":", lw=1.0)
     ax_u_pid.set_title("IMC-PID: Heat-Loss (UA) Robustness", fontweight="bold")
     ax_u_oo.set_title("ON/OFF: Heat-Loss (UA) Robustness", fontweight="bold")
     ax_u_oo.set_xlabel("Time [minutes]")
@@ -320,9 +342,9 @@ def _plot_parameter_sensitivity(results: dict[str, HeadToHeadResult], out_path: 
     plt.close()
 
 
-def run_controller_comparison() -> None:
+def run_controller_comparison(baseline_setpoint: float = 60.0) -> None:
     """Execute full Stage 7 comparison suite and export CSV + plots."""
-    scenarios = build_scenarios()
+    scenarios = build_scenarios(baseline_setpoint=baseline_setpoint)
     results: dict[str, HeadToHeadResult] = {}
     rows: list[dict] = []
 
@@ -357,9 +379,9 @@ def run_controller_comparison() -> None:
     p2 = plots_dir / "stage7_disturbances.png"
     p3 = plots_dir / "stage7_parameter_sensitivity.png"
 
-    _plot_baseline_and_setpoints(results, p1)
-    _plot_disturbances(results, p2)
-    _plot_parameter_sensitivity(results, p3)
+    _plot_baseline_and_setpoints(results, p1, baseline_setpoint=baseline_setpoint)
+    _plot_disturbances(results, p2, baseline_setpoint=baseline_setpoint)
+    _plot_parameter_sensitivity(results, p3, baseline_setpoint=baseline_setpoint)
 
     print("-" * 100)
     print(f"[Export] Comparison CSV: {csv_path}")

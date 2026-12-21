@@ -2,7 +2,7 @@
 
 Demonstrates:
 1. Smooth setpoint tracking (25°C -> 60°C) using discrete PID control.
-2. Continuous proportional/integral/derivative power modulation settling at 175 W (70%).
+2. Continuous proportional/integral/derivative power modulation settling at steady-state heat loss (175 W at 60°C, 38.9% of 450 W).
 3. Anti-windup protection: comparing conditional integration (anti-windup ON)
    against naive integration (anti-windup OFF) during initial 100% saturation.
 
@@ -28,7 +28,7 @@ from water_bath.heater import Heater, HeaterParameters
 from water_bath.simulation import simulate_closed_loop
 
 
-def run_pid_demonstration() -> None:
+def run_pid_demonstration(setpoint: float = 60.0) -> None:
     """Execute Stage 5 PID demonstration (anti-windup ON vs OFF) and export artifacts."""
     thermal_params = ThermalParameters(
         mass_water=1.0,
@@ -36,12 +36,12 @@ def run_pid_demonstration() -> None:
         ua=5.0,
         ambient_temperature=25.0,
     )
-    heater = Heater(HeaterParameters(max_power=250.0, min_power=0.0))
+    heater = Heater(HeaterParameters(max_power=450.0, min_power=0.0))
 
-    setpoint = 60.0
     initial_temp = 25.0
     duration_s = 1800.0
     dt = 1.0
+    steady_power = thermal_params.ua * (setpoint - thermal_params.ambient_temperature)
 
     # Preliminary conservative baseline gains (systematic tuning in Stage 6)
     pid_params = PIDParameters(
@@ -89,7 +89,7 @@ def run_pid_demonstration() -> None:
     print("=" * 74)
     print(f"Gains: Kp={pid_params.kp}, Ki={pid_params.ki}, Kd={pid_params.kd}, "
           f"dt={pid_params.dt} s, tau_f={pid_params.derivative_filter_tau} s")
-    print(f"Setpoint: {setpoint:.1f}°C | Initial: {initial_temp:.1f}°C | Theoretical Steady Power: 175.0 W")
+    print(f"Setpoint: {setpoint:.1f}°C | Initial: {initial_temp:.1f}°C | Theoretical Steady Power: {steady_power:.1f} W")
     print("-" * 74)
     print(f"[Anti-Windup ON ] Peak: {peak_aw:.2f}°C | Overshoot: {overshoot_aw:.2f}°C | "
           f"Final Error: {final_err_aw:+.3f}°C | Final Power: {res_aw.heater_power[-1]:.1f} W")
@@ -156,7 +156,7 @@ def run_pid_demonstration() -> None:
         linewidth=1.5,
         label="Heater Power (Anti-Windup OFF)",
     )
-    ax_power.axhline(175.0, color="gray", linestyle=":", linewidth=1.0, label="Steady-State Heat Loss (175 W)")
+    ax_power.axhline(steady_power, color="gray", linestyle=":", linewidth=1.0, label=f"Steady-State Heat Loss ({steady_power:.0f} W)")
     ax_power.set_xlabel("Time [minutes]", fontsize=12)
     ax_power.set_ylabel("Heater Power [W]", fontsize=12)
     ax_power.set_ylim(-25, heater.params.max_power + 40)
