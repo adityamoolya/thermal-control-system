@@ -61,7 +61,7 @@ class TestHeadToHeadComparison:
             heater_params=HeaterParameters(),
             setpoint_c=setpoint_c,
             initial_temp_c=25.0,
-            duration_s=2400.0,
+            duration_s=2700.0 if setpoint_c >= 75.0 else 2400.0,
         )
         res = run_head_to_head(sc, hysteresis_c=2.0)
 
@@ -84,7 +84,8 @@ class TestHeadToHeadComparison:
         # PID integral action eliminates offset after ambient drop
         assert res.pid.metrics.steady_state_abs_error_c < 0.1
         # Average heater power after drop must increase to compensate for larger (T - T_amb)
-        assert np.mean(res.pid.result.heater_power[-300:]) > 200.0
+        # At UA=2.5 W/K and T=60°C, drop from 25°C to 15°C increases steady power from 87.5 W to 112.5 W
+        assert np.mean(res.pid.result.heater_power[-300:]) > 105.0
 
     def test_thermal_load_disturbance_recovery(self) -> None:
         sc = ComparisonScenario(

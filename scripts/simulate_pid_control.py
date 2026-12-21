@@ -2,7 +2,7 @@
 
 Demonstrates:
 1. Smooth setpoint tracking (25°C -> 60°C) using discrete PID control.
-2. Continuous proportional/integral/derivative power modulation settling at steady-state heat loss (175 W at 60°C, 38.9% of 450 W).
+2. Continuous proportional/integral/derivative power modulation settling at steady-state heat loss (87.5 W at 60°C, 35.0% of 250 W).
 3. Anti-windup protection: comparing conditional integration (anti-windup ON)
    against naive integration (anti-windup OFF) during initial 100% saturation.
 
@@ -33,10 +33,10 @@ def run_pid_demonstration(setpoint: float = 60.0) -> None:
     thermal_params = ThermalParameters(
         mass_water=1.0,
         c_p=4184.0,
-        ua=5.0,
+        ua=2.5,
         ambient_temperature=25.0,
     )
-    heater = Heater(HeaterParameters(max_power=450.0, min_power=0.0))
+    heater = Heater(HeaterParameters(max_power=250.0, min_power=0.0))
 
     initial_temp = 25.0
     duration_s = 1800.0

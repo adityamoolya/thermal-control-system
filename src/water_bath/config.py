@@ -41,7 +41,7 @@ class ThermalParameters:
 
     mass_water: float = 1.0  # kg (e.g. 1 Litre of water)
     c_p: float = PhysicalConstants.WATER_SPECIFIC_HEAT  # J/(kg·K)
-    ua: float = 5.0  # W/K (e.g. partially insulated 1-2L laboratory vessel)
+    ua: float = 2.5  # W/K (e.g. insulated 1L laboratory water bath vessel)
     ambient_temperature: float = 25.0  # °C
 
     def __post_init__(self) -> None:

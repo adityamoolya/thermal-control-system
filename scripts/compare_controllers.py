@@ -48,8 +48,8 @@ def _cold_load_disturbance(t: float) -> float:
 
 def build_scenarios(baseline_setpoint: float = 60.0) -> list[ComparisonScenario]:
     """Construct the complete Stage 7 benchmark and disturbance suite."""
-    nom_thermal = ThermalParameters(mass_water=1.0, c_p=4184.0, ua=5.0, ambient_temperature=25.0)
-    nom_heater = HeaterParameters(max_power=450.0, min_power=0.0)
+    nom_thermal = ThermalParameters(mass_water=1.0, c_p=4184.0, ua=2.5, ambient_temperature=25.0)
+    nom_heater = HeaterParameters(max_power=250.0, min_power=0.0)
     base_name = f"Baseline ({baseline_setpoint:g}°C)"
 
     scenarios = [
@@ -61,7 +61,7 @@ def build_scenarios(baseline_setpoint: float = 60.0) -> list[ComparisonScenario]
             heater_params=nom_heater,
             setpoint_c=baseline_setpoint,
             initial_temp_c=25.0,
-            duration_s=2400.0 if baseline_setpoint >= 75.0 else 1800.0,
+            duration_s=2700.0 if baseline_setpoint >= 75.0 else 1800.0,
         ),
     ]
 
@@ -77,7 +77,7 @@ def build_scenarios(baseline_setpoint: float = 60.0) -> list[ComparisonScenario]
                 heater_params=nom_heater,
                 setpoint_c=sp,
                 initial_temp_c=25.0,
-                duration_s=2400.0 if sp >= 75.0 else 1800.0,
+                duration_s=2700.0 if sp >= 75.0 else 1800.0,
             )
         )
 
@@ -91,7 +91,7 @@ def build_scenarios(baseline_setpoint: float = 60.0) -> list[ComparisonScenario]
                 heater_params=nom_heater,
                 setpoint_c=baseline_setpoint,
                 initial_temp_c=15.0,
-                duration_s=2400.0 if baseline_setpoint >= 75.0 else 1800.0,
+                duration_s=2700.0 if baseline_setpoint >= 75.0 else 1800.0,
             ),
             ComparisonScenario(
                 name=f"Warm Start (45°C -> {baseline_setpoint:g}°C)",
@@ -100,7 +100,7 @@ def build_scenarios(baseline_setpoint: float = 60.0) -> list[ComparisonScenario]
                 heater_params=nom_heater,
                 setpoint_c=baseline_setpoint,
                 initial_temp_c=45.0,
-                duration_s=2400.0 if baseline_setpoint >= 75.0 else 1800.0,
+                duration_s=2700.0 if baseline_setpoint >= 75.0 else 1800.0,
             ),
             # 4. Disturbances
             ComparisonScenario(
@@ -210,7 +210,7 @@ def _plot_baseline_and_setpoints(
     ax_p.plot(base.pid.result.time / 60.0, base.pid.result.heater_power, "tab:green", lw=1.6, label="IMC-PID Power")
     ax_p.set_xlabel("Time [minutes]")
     ax_p.set_ylabel("Heater Power [W]")
-    ax_p.set_ylim(-25, 490)
+    ax_p.set_ylim(-15, 280)
     ax_p.grid(True, ls="--", alpha=0.5)
     ax_p.legend(fontsize=8)
 
@@ -279,7 +279,7 @@ def _plot_disturbances(
         ax_p.axvline(15.0, color="gray", ls="-.", lw=1.0)
         ax_p.set_xlabel("Time [minutes]")
         ax_p.set_ylabel("Heater Power [W]")
-        ax_p.set_ylim(-25, 490)
+        ax_p.set_ylim(-15, 280)
         ax_p.grid(True, ls="--", alpha=0.5)
         ax_p.legend(fontsize=8, loc="upper right")
 

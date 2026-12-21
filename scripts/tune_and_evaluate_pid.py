@@ -41,14 +41,14 @@ def run_pid_tuning_analysis(setpoint: float = 60.0) -> None:
     thermal_params = ThermalParameters(
         mass_water=1.0,
         c_p=4184.0,
-        ua=5.0,
+        ua=2.5,
         ambient_temperature=25.0,
     )
-    heater_params = HeaterParameters(max_power=450.0, min_power=0.0)
+    heater_params = HeaterParameters(max_power=250.0, min_power=0.0)
     heater = Heater(heater_params)
 
     initial_temp = 25.0
-    duration_s = 1800.0
+    duration_s = 2400.0
     dt = 1.0
 
     # Identify FOPDT plant model from physical parameters
